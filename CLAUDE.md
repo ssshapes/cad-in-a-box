@@ -61,43 +61,17 @@ Work through these in order. After each step, say what you did and whether it wo
 - **Use absolute output paths with forward slashes** on Windows. Relative paths can resolve to the root of C:.
 - **A big assembly can take minutes to convert to a mesh.** Set a long timeout, or export only the parts you need.
 
-## Designing parts for 3D printing
+## Design rules: make it makeable
 
-Read this before drawing any part that will be printed on a filament (FDM) printer. These rules come from published guides and from real prints that failed. Knowing them did not stop the mistake, so the check at the end is not optional.
+Before any geometry, ask what the part is for, **how it will be made** (filament print, resin, machined, sheet metal, molded, cast, extruded), the material, the parts it mates with, and the fits that matter. Then:
 
-**Ask first how it will be made.** Before any geometry, ask what the part is for, the process (filament print, resin, machined, molded), the material, the parts it mates with, and the fits that matter. Then choose **which face sits on the print bed**. That one choice decides most of what follows.
+1. **Read the process page** in `design-rules/dfm/` before drawing. The index is `design-rules/README.md`.
+2. **Read `design-rules/dfa.md`** for anything with more than one part.
+3. **Run the page's check** before calling the part done. A part goes to the user as ready only when its check passes. If a check and your eye disagree, say so.
 
-**The one rule under all the others:** every layer is laid on the layer below. Plastic with nothing under it sags (a bridge held at both ends), curls (an overhang held at one side) or falls (held at neither).
+**If the process has no page yet,** say so plainly. Work from general knowledge and mark those rules as unchecked. Offer to research the process and add a page from `design-rules/_template.md`, citing sources that were actually read.
 
-- **Overhangs:** design for 45 degrees from vertical. About 60 works in PLA with good cooling; never count on 70.
-- **A 45 degree slope must start from something.** A sloped roof that begins at a free edge over an empty gap still has its first layer on air. Every face is 45 degrees and it still fails. This is the trap that got through twice.
-- **Bridges:** judge them by reach, not by the size of the opening. A 10 x 40 mm window bridges 10 mm, because it is held on its long sides. A thin slit 160 mm long lying sideways through a wall is held only at its ends: its roof reaches 80 mm and sags. Under 5 mm is clean; around 10 to 25 mm is acceptable on a well-tuned printer; longer, redesign it.
-- **Holes and slots run vertical in the print where you can.** A hole pointing straight up needs no support at any size. A long thin slot must never lie horizontal through a wall; no cross-section fixes it. Small sideways holes get a pointed, teardrop-style top.
-- **Split into parts that each print flat,** then key, glue or screw them together. Flat panels turn every slot and vent into a straight-down hole, and one panel reprints in minutes.
-- **Layers are the weak direction.** Parts crack between layers. Point loads along the layers, and lay snap-fit arms flat on the bed, never growing up off it.
-- **Edges on the bed get a chamfer, not a fillet.** A fillet facing the bed is a steep overhang where it starts.
-- **Walls are whole numbers of lines:** with a 0.4 mm nozzle, about 0.9, 1.35 or 1.8 mm. Features under about 1 mm are weak or vanish.
-- **Fits:** start sliding and hinged parts at 0.3 mm clearance. For anything that matters, print a small stepped fit test first.
-- **Screws:** don't print threads below M5. Use a captive nut (pocket about 0.2 mm wider than the nut), a self-tapping screw or a heat-set insert. Keep a wall at least one screw diameter thick around the hole. PLA under a screw head creeps loose over time.
-
-**Then check, every time, before the file goes to the printer:**
-
-1. Export the part **laid out the way it will print**: bed face at the lowest Z, Z up, as STEP.
-2. Run the support check on it:
-   ```
-   CHECK_PATHS="out/part_print.step" freecadcmd -c "exec(open('tools/support_check.py').read())"
-   ```
-   (On WSL, add `WSLENV=CHECK_PATHS` and give a Windows-style path.) It slices the part like a printer does and measures how far any new plastic reaches past the layer below. `PASS` means nothing sits on air. `FAIL` lists the height and place of each problem: fix the design, not the slicer settings. `UNREAD` means a layer could not be sliced; treat it as not checked.
-3. Slice it, then check what the slicer actually made:
-   ```
-   python3 tools/print_check.py out/part_sliced.3mf
-   ```
-   Same idea, run on the sliced file, so it also catches a wrong orientation or setting in the slicer. It reads Bambu Studio and Orca Slicer files; PrusaSlicer isn't handled yet. It exits with an error when anything reaches more than 5 mm over air.
-4. Look at the slicer's layer preview too, at every slot and vent. A slicer's "seconds of bridging" total says nothing about where or how long a bridge is.
-
-A part only goes to the user as printable once both checks pass. If the check and your eye disagree, say so.
-
-Sources: Prusa, "Modeling with 3D printing in mind"; Protolabs Network (Hubs) guides to FDM design, snap fits and threaded fasteners; Bambu Lab forum guides on bridging and on sagging holes; Stanford lab64 "FDM rules of thumb"; Fictiv snap-fit guide; Kuznetsov et al., Polymers 2018 (layer strength). Numbers vary by printer and material: where a part depends on one, test it.
+**When a made part fails** (it sags, cracks, won't fit, comes back from a shop), add the lesson to that process page as a rule. Say it came from a failed part. If the failure could have been caught by a check, add a known-bad example to the check's self-test.
 
 ## Optional: live connections
 
