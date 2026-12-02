@@ -34,6 +34,8 @@ Every layer is laid on the layer below. Plastic with nothing under it sags (a br
    python3 tools/print_check.py out/part_sliced.3mf
    ```
    Same idea, run on the sliced file, so it also catches a wrong orientation or setting in the slicer. It reads Bambu Studio and Orca Slicer files; PrusaSlicer isn't handled yet. It exits with an error when anything reaches more than 5 mm over air.
+
+   **Slicing Bambu Studio from the command line:** `--load-settings` and `--load-filaments` ignore a profile's `"inherits"` line, so the stock printer, process and filament profiles load only partly. Symptoms: the default small bed (parts get split onto extra plates, or a full-size plate is refused with "no object fully inside it", exit 206), filament weights of 0 g, and process settings silently missing. Fix: flatten each profile before passing it. Load the parent, overlay the child, repeat up the chain, drop the `"inherits"` key, and pass the flattened JSON. Slicing in the app is not affected.
 4. Look at the slicer's layer preview too, at every slot and vent. A slicer's "seconds of bridging" total says nothing about where or how long a bridge is.
 
 A part only goes to the user as printable once both checks pass. If a check and your eye disagree, say so.
