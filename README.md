@@ -28,6 +28,7 @@ Then ask for a part: "a 40 mm square mounting bracket, 3 mm thick, with two M4 h
 | `tools/support_check.py` | Checks a part before you print it: slices it like a printer does and flags any plastic that would be printed on air. |
 | `tools/support_check_selftest.py` | Proves the check still catches what it should. |
 | `tools/print_check.py` | The same check on the sliced file (Bambu Studio or Orca Slicer), the last gate before printing. Plain Python, nothing to install. |
+| `tools/flatten_profiles.py` | Makes Bambu Studio's stock printer, process and filament profiles load fully when slicing from the command line. Plain Python. |
 
 ## Parts you can actually make
 
