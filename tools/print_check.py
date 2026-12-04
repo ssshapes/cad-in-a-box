@@ -33,6 +33,7 @@ from collections import deque
 CELL = 0.2          # grid size, mm
 STEP_ALLOW = 2      # cells of overhang allowed per layer (0.4 mm at 0.2 mm layers, ~63 deg)
 SKIP_FEATURES = {"Custom"}
+INTERLEAVE = 0.3   # mm; layers this close below the current one also count as support
 
 num = re.compile(r"([XYZEIJ])(-?\d*\.?\d+)")
 
@@ -158,19 +159,26 @@ def main():
     a = ap.parse_args()
     worst_overall, failed = 0.0, 0
     for name, lines in read_gcode(a.file):
-        prev, first = None, True
+        recent, first = [], True   # (z, cells) of layers below, for interleaved heights
         found = []
         nlayers = 0
         for z, cur in layers_of(lines):
             nlayers += 1
             if first:
-                prev, first = set(cur), False; continue
+                recent, first = [(z, set(cur))], False; continue
+            # Support = the layer just below, plus any layer within 0.3 mm below. Tree supports can
+            # print at their own layer heights, so the part's previous layer is not always the one
+            # directly before it in the file; without this, every layer reads as over air.
+            prev = set(recent[-1][1])
+            for rz, rc in recent[:-1]:
+                if z - rz <= INTERLEAVE + 1e-6:
+                    prev |= rc
             sup = supported_mask(cur, prev)
             if len(sup) < len(cur):
                 for p in patches(cur, sup):
                     if p["reach"] > (1.0 if a.all else a.limit):
                         p["z"] = z; found.append(p)
-            prev = set(cur)
+            recent = [(rz, rc) for rz, rc in recent if z - rz <= INTERLEAVE + 1e-6] + [(z, set(cur))]
         found.sort(key=lambda p: -p["reach"])
         bad = [p for p in found if p["reach"] > a.limit]
         failed += len(bad)
