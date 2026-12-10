@@ -58,6 +58,8 @@ Work through these in order. After each step, say what you did and whether it wo
 - **CAD files are in millimetres; Blender works in metres.** Scale imports by 0.001, or the lights and camera will be a thousand times off.
 - **Blender with no window can't use its Workbench or EEVEE renderers** on some machines; they crash for lack of a display. Use Cycles, which works anywhere.
 - **Blender with no window ignores the GPU you picked in its settings.** The script has to switch the GPU on itself (the example does).
+- **Renders get part outlines by default** (`tools/outlines.py`, Tom's standard since 2026-12-10). Call `outlines.apply(scene, ignore=[floor])` after building the scene in any render script; import each part as its own object so seams between parts get a line. Plane breaks stay off unless `creases=True`.
+- **Blender's Freestyle line renderer drops lines** between parts that touch, and on smooth-shaded parts, and a large floor makes it worse. That is why the outlines come from the object-index pass in the compositor instead. Blender 5.x compositor API: `scene.compositing_node_group` plus a `NodeGroupOutput`; there is no Composite node and no compositor Math or Mix node (use the shader ones).
 - **Use absolute output paths with forward slashes** on Windows. Relative paths can resolve to the root of C:.
 - **A big assembly can take minutes to convert to a mesh.** Set a long timeout, or export only the parts you need.
 
