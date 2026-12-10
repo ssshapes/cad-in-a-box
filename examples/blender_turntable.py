@@ -5,8 +5,8 @@
 # Turntable (36 frames, then stitch with ffmpeg if you have it):
 #   blender --background --factory-startup --python examples/blender_turntable.py -- out/plate.stl --frames 36
 #
-# Part outlines are on by default (Tom's standard, 2026-12-10); add --no-outlines to
-# turn them off, or --creases to also draw plane breaks inside the part.
+# Part outlines and plane-break lines are on by default (Tom's standard, 2026-12-10);
+# add --no-creases for part outlines only, or --no-outlines for no lines at all.
 #
 # Output goes next to the STL: <name>.png, or <name>_0001.png ... for a turntable.
 import bpy, sys, os, math
@@ -103,7 +103,7 @@ print("Rendering on", device)
 # Part outlines: a dark line around the part and along any seam between parts.
 sys.path.append(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "tools"))
 import outlines
-outlines.apply(scene, ignore=[floor], creases="--creases" in argv, enabled="--no-outlines" not in argv)
+outlines.apply(scene, ignore=[floor], creases="--no-creases" not in argv, enabled="--no-outlines" not in argv)
 
 if frames <= 1:
     scene.render.filepath = stem + ".png"

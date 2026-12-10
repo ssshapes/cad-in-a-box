@@ -1,7 +1,9 @@
-# Part outlines for Blender renders: a dark line around every part, and along every
-# seam where one part meets or overlaps another. Not on the plane breaks inside a part.
+# Part outlines for Blender renders: a dark line around every part, along every seam
+# where one part meets or overlaps another, and on every real plane break (a sharp
+# edge), but not where a flat face turns tangent into a curve (a fillet or blend).
 # Tom's standard for assembly and 3D-print renders (2026-12-10): outlines read the
-# geometry better than photoreal shading.
+# geometry better than photoreal shading. "It should catch actual plane breaks but
+# not tangencies where a plane becomes a curved plane."
 #
 # How: each part gets its own object index; after the render, the compositor draws a
 # line wherever the index changes from one pixel to the next. Touching parts, smooth
@@ -17,7 +19,10 @@
 # backdrop, get no outline of their own; parts still get a line where they meet them.
 #
 # Options:
-#   creases=True   also draw sharp edges inside a part (plane breaks), via Freestyle.
+#   creases=False  part outlines and seams only, no plane breaks.
+#   sharp_deg=25   an edge whose faces turn more than this is a plane break. Export
+#                  STLs fine enough that a fillet's facets each turn less than this
+#                  (FreeCAD: AngularDeflection about 0.1 rad), or fillets draw lines.
 #   thickness=3    line width in pixels; default scales with the image width.
 #   enabled=False  render without lines.
 import bpy, math
@@ -33,8 +38,20 @@ def _node(tree, kind, **inputs):
     return n
 
 
-def apply(scene, ignore=(), creases=False, thickness=None, color=INK, enabled=True,
-          silhouettes=True, depth_jump=0.004):
+def _smooth_by_angle(me, sharp_deg):
+    """Weld the loose triangles an STL arrives as, shade smooth, and mark edges
+    sharper than sharp_deg as sharp. Coplanar and tangent faces then shade as one
+    surface; a plane break keeps a hard normal change."""
+    import bmesh
+    bm = bmesh.new(); bm.from_mesh(me)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
+    bm.to_mesh(me); bm.free()
+    me.shade_smooth()
+    me.set_sharp_from_angle(angle=math.radians(sharp_deg))
+
+
+def apply(scene, ignore=(), creases=True, thickness=None, color=INK, enabled=True,
+          silhouettes=True, depth_jump=0.004, sharp_deg=25, crease_jump=0.8):
     r = scene.render
     if not enabled:
         scene.compositing_node_group = None
@@ -57,9 +74,12 @@ def apply(scene, ignore=(), creases=False, thickness=None, color=INK, enabled=Tr
         else:
             i += 1
             ob.pass_index = i
+            if creases:
+                _smooth_by_angle(ob.data, sharp_deg)
     for vl in scene.view_layers:
         vl.use_pass_object_index = True
         vl.use_pass_z = silhouettes
+        vl.use_pass_normal = creases
 
     # 2. Compositor: edges of the index pass, thickened, painted over the render.
     tree = bpy.data.node_groups.new("part_outlines", "CompositorNodeTree")
@@ -95,6 +115,21 @@ def apply(scene, ignore=(), creases=False, thickness=None, color=INK, enabled=Tr
         both = tree.nodes.new("ShaderNodeMath"); both.operation = "MAXIMUM"
         tree.links.new(mask, both.inputs[0]); tree.links.new(jump.outputs["Value"], both.inputs[1])
         mask = both.outputs["Value"]
+    if creases:
+        # Plane breaks: each part is shaded smooth except at edges sharper than
+        # sharp_deg, so the normal pass jumps at a real plane break and flows
+        # continuously where a flat face turns tangent into a curve (a fillet).
+        nsob = _node(tree, "CompositorNodeFilter")
+        nsob.inputs["Type"].default_value = "Sobel"
+        tree.links.new(rl.outputs["Normal"], nsob.inputs["Image"])
+        nlen = tree.nodes.new("ShaderNodeVectorMath"); nlen.operation = "LENGTH"
+        tree.links.new(nsob.outputs["Image"], nlen.inputs[0])
+        crease = tree.nodes.new("ShaderNodeMath"); crease.operation = "GREATER_THAN"
+        crease.inputs[1].default_value = crease_jump
+        tree.links.new(nlen.outputs["Value"], crease.inputs[0])
+        both2 = tree.nodes.new("ShaderNodeMath"); both2.operation = "MAXIMUM"
+        tree.links.new(mask, both2.inputs[0]); tree.links.new(crease.outputs["Value"], both2.inputs[1])
+        mask = both2.outputs["Value"]
     grow = _node(tree, "CompositorNodeDilateErode")
     grow.inputs["Size"].default_value = max(0, width // 2 - 1)
     tree.links.new(mask, grow.inputs["Mask"])
@@ -105,22 +140,5 @@ def apply(scene, ignore=(), creases=False, thickness=None, color=INK, enabled=Tr
     out = tree.nodes.new("NodeGroupOutput")
     tree.links.new(mix.outputs[2], out.inputs[0])
 
-    # 3. Optional plane breaks inside parts, drawn by Freestyle (creases only).
-    r.use_freestyle = bool(creases)
-    if creases:
-        r.line_thickness_mode = "ABSOLUTE"
-        for vl in scene.view_layers:
-            vl.use_freestyle = True
-            fs = vl.freestyle_settings
-            fs.crease_angle = math.radians(140)
-            while len(fs.linesets):
-                fs.linesets.remove(fs.linesets[0])
-            ls = fs.linesets.new("plane_breaks")
-            ls.select_by_visibility = True; ls.visibility = "VISIBLE"
-            ls.select_by_edge_types = True
-            for t in ("silhouette", "border", "contour", "external_contour", "material_boundary"):
-                setattr(ls, "select_" + t, False)
-            ls.select_crease = True
-            ls.linestyle.color = color[:3]
-            ls.linestyle.thickness = max(1, width * 0.6)
+    r.use_freestyle = False
     return width
