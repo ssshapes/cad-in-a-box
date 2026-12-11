@@ -33,6 +33,15 @@ No automated check yet. List every part in the assembly with:
 
 Report the part count, how many parts fail all three tests, and any part that goes in from a different direction.
 
+Then prove the assembly can actually be put together. Models routinely produce assemblies that move correctly in CAD and cannot be built (AdamBench, Adam Research, December 2026: a ring that can't reach its shaft because the shaft and both end plates are one solid; a one-piece pin wider at both ends than its slot; screws no driver can reach). Per-part checks don't catch any of these. In assembly order:
+
+1. **Insertion path.** Move each part along the path it really goes in by, through the parts already in place, and check for collisions along the whole path, not only at the final position. A part captured between two others needs a way in: a split, a removable end, or a different order.
+2. **Final overlaps.** Check every pair of parts in the finished assembly for overlapping volume.
+3. **Fastener reach.** For each screw, at the moment in assembly order it goes in: a straight, clear path from outside to the screw head, wide enough for the driver (or hex key) and its handle. Hole alignment alone isn't enough.
+4. **A control that must fail.** Run the same check on a deliberately broken copy (one part shifted into its neighbor). If the check passes that too, it isn't checking anything.
+
+A design goes to the user as ready only when all four pass.
+
 ## Sources
 
 Boothroyd and Dewhurst method as summarized in: "Design for Assembly Principles," Mechanical Design (University of Arkansas, open textbook): https://uark.pressbooks.pub/mechanicaldesign/chapter/design-for-assembly-principles/ ; Boothroyd Dewhurst Inc., DFA overview: https://www.dfma.com/design-for-assembly.asp ; Wikipedia, "Design for assembly". Not yet checked against the book itself (Boothroyd, Dewhurst and Knight, Product Design for Manufacture and Assembly).
