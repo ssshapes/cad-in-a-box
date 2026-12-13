@@ -33,8 +33,25 @@ from collections import deque
 CELL = 0.2          # grid size, mm
 STEP_ALLOW = 2      # cells of overhang allowed per layer (0.4 mm at 0.2 mm layers, ~63 deg)
 SKIP_FEATURES = {"Custom"}
-INTERLEAVE = 0.3   # mm; layers this close below the current one also count as support
 
+INTERLEAVE = 0.3   # mm; layers this close below the current one also count as support
+SUPPORT_FEATURES = {"Support", "Support interface", "Support transition"}
+# Support plastic sits one layer height plus the support top gap below the part it holds
+# (0.4 mm at the defaults), so it is looked for further down than part plastic (added 2026-12-13,
+# project 113: a supported belly read as 12.8 mm over air). Only support extrusions get the wider
+# window, so a real overhang can't lean on part plastic two layers down.
+cfg = re.compile(r"^; (layer_height|support_top_z_distance) = ([\d.]+)")
+
+
+def support_window(lines):
+    got = {}
+    for line in reversed(lines):          # Bambu writes its settings at the end of the G-code
+        m = cfg.match(line)
+        if m and m.group(1) not in got:
+            got[m.group(1)] = float(m.group(2))
+        if len(got) == 2:
+            break
+    return got.get("layer_height", 0.2) + got.get("support_top_z_distance", 0.2)
 num = re.compile(r"([XYZEIJ])(-?\d*\.?\d+)")
 
 
@@ -160,25 +177,28 @@ def main():
     worst_overall, failed = 0.0, 0
     for name, lines in read_gcode(a.file):
         recent, first = [], True   # (z, cells) of layers below, for interleaved heights
+        supwin = support_window(lines)
         found = []
         nlayers = 0
         for z, cur in layers_of(lines):
             nlayers += 1
             if first:
-                recent, first = [(z, set(cur))], False; continue
-            # Support = the layer just below, plus any layer within 0.3 mm below. Tree supports can
-            # print at their own layer heights, so the part's previous layer is not always the one
-            # directly before it in the file; without this, every layer reads as over air.
+                recent, first = [(z, dict(cur))], False; continue
+            # Support = the layer just below, plus any layer within one layer height (0.3 mm) below.
+            # Tree supports can print at their own layer heights, so the part's previous layer is not
+            # always the one directly before it in the file (added 2026-12-03, MakerWorld waste bin).
             prev = set(recent[-1][1])
             for rz, rc in recent[:-1]:
                 if z - rz <= INTERLEAVE + 1e-6:
-                    prev |= rc
+                    prev |= set(rc)
+                elif z - rz <= supwin + 1e-6:
+                    prev |= {c for c, f in rc.items() if f in SUPPORT_FEATURES}
             sup = supported_mask(cur, prev)
             if len(sup) < len(cur):
                 for p in patches(cur, sup):
                     if p["reach"] > (1.0 if a.all else a.limit):
                         p["z"] = z; found.append(p)
-            recent = [(rz, rc) for rz, rc in recent if z - rz <= INTERLEAVE + 1e-6] + [(z, set(cur))]
+            recent = [(rz, rc) for rz, rc in recent if z - rz <= max(INTERLEAVE, supwin) + 1e-6] + [(z, dict(cur))]
         found.sort(key=lambda p: -p["reach"])
         bad = [p for p in found if p["reach"] > a.limit]
         failed += len(bad)
