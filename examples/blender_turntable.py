@@ -5,7 +5,7 @@
 # Turntable (36 frames, then stitch with ffmpeg if you have it):
 #   blender --background --factory-startup --python examples/blender_turntable.py -- out/plate.stl --frames 36
 #
-# Part outlines and plane-break lines are on by default (Tom's standard, 2026-12-10);
+# Part outlines and plane-break lines are on by default (the default since 2026-12-10);
 # add --no-creases for part outlines only, or --no-outlines for no lines at all.
 #
 # Output goes next to the STL: <name>.png, or <name>_0001.png ... for a turntable.

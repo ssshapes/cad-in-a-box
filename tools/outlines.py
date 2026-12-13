@@ -1,7 +1,7 @@
 # Part outlines for Blender renders: a dark line around every part, along every seam
 # where one part meets or overlaps another, and on every real plane break (a sharp
 # edge), but not where a flat face turns tangent into a curve (a fillet or blend).
-# Tom's standard for assembly and 3D-print renders (2026-12-10): outlines read the
+# The default for assembly and 3D-print renders (since 2026-12-10): outlines read the
 # geometry better than photoreal shading. "It should catch actual plane breaks but
 # not tangencies where a plane becomes a curved plane."
 #
@@ -11,7 +11,7 @@
 # got wrong (it dropped seams between touching parts and lines on smooth parts).
 #
 # Use from any render script, after the scene is built and before rendering:
-#   import sys; sys.path.append("//wsl.localhost/Ubuntu/home/thoma/cad-in-a-box/tools")
+#   import sys; sys.path.append("/path/to/cad-in-a-box/tools")
 #   import outlines; outlines.apply(bpy.context.scene, ignore=[floor])
 #
 # Each mesh object is one part, so import each part as its own object (one STL per
