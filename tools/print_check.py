@@ -20,6 +20,7 @@ Usage:
   python3 tools/print_check.py FILE.3mf|FILE.gcode           report, exit 1 if anything reaches past the limit
   python3 tools/print_check.py FILE --limit 5                 limit in mm (default 5, i.e. about a 10 mm bridge)
   python3 tools/print_check.py FILE --all                     list every patch over 1 mm, not just failures
+  python3 tools/print_check.py FILE --plate "Textured PEI Plate"   also fail if sliced for a different build plate
 
 Pure Python 3, no dependencies. Reads the file; never touches the printer.
 """
@@ -173,11 +174,18 @@ def main():
     ap = argparse.ArgumentParser(description="Find plastic printed over air in a sliced file.")
     ap.add_argument("file"); ap.add_argument("--limit", type=float, default=5.0)
     ap.add_argument("--all", action="store_true")
+    ap.add_argument("--plate", help='build plate your printer has, as the slicer names it, e.g. "Textured PEI Plate". '
+                    "If set, a file sliced for a different plate fails. Command-line slices with no plate "
+                    "set default to Cool Plate and the wrong bed temperature.")
     a = ap.parse_args()
     worst_overall, failed = 0.0, 0
     for name, lines in read_gcode(a.file):
         recent, first = [], True   # (z, cells) of layers below, for interleaved heights
         supwin = support_window(lines)
+        bed = next((l.split("=", 1)[1].strip() for l in lines if l.startswith("; curr_bed_type =")), None)
+        if a.plate and bed and bed != a.plate:
+            print(f"{name}: sliced for {bed}, but the printer has the {a.plate}. Re-slice with the plate set.")
+            failed += 1
         found = []
         nlayers = 0
         for z, cur in layers_of(lines):
